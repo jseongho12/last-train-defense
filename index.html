@@ -743,7 +743,7 @@ const S = {
   state: 'lobby', time: RUN_TIME, elapsed: 0, wave: 1,
   gold: 0, kills: 0, hp: 100, maxHp: 100, invuln: 0,
   level: 1, xp: 0, xpNeed: 7, cardQueue: 0, cardSource: '',
-  upgrades: 0, lastUpAt: 0,
+  upgrades: 0, lastUpAt: 0, pendingUp: false,
   bossSpawned: false, bossKilled: false, wave2: false, wave3: false, cardLock: false,
 };
 let P = null;
@@ -818,7 +818,7 @@ const ENEMY_DEF = {
 
 function spawnEnemy(type, x, y) {
   const d = ENEMY_DEF[type];
-  const scale = 1 + Math.min(0.38, S.elapsed / 60 * 0.38);
+  const scale = 1 + Math.min(0.32, S.elapsed / 60 * 0.32);
   const e = {
     type, x: x == null ? rand(34, W - 34) : x, y: y == null ? H * 0.175 : y,
     r: d.r, hp: d.hp * scale, maxHp: d.hp * scale, speed: d.speed * (0.92 + Math.random() * 0.2),
@@ -837,7 +837,7 @@ function spawnBoss() {
   if (boss) return;
   S.bossSpawned = true;
   S.wave = 4;
-  const hp = 800;
+  const hp = 750;
   boss = {
     type: 'boss', x: W / 2, y: -140, r: 70, hp, maxHp: hp, speed: 46, state: 'enter',
     t: 0, flash: 0, spawn: 0, phase: 0, atkCd: 2.2, minionCd: 1.6, dead: false,
@@ -1045,7 +1045,15 @@ function pickCards(n) {
   }
   const out = [];
   const chosen = new Set();
-  for (let i = 0; i < n && pool.length; i++) {
+  // 첫 강화는 새 무기(부메랑·핫식스·레이저) 중 하나를 반드시 보여준다
+  if (S.upgrades === 0) {
+    const weapons = pool.filter(p => ['boomerang', 'soda', 'laser'].includes(p.c.id) && (cardLv[p.c.id] || 0) === 0);
+    if (weapons.length) {
+      const w = pick(weapons);
+      out.push(w.c); chosen.add(w.c.id);
+    }
+  }
+  for (let i = out.length; i < n && pool.length; i++) {
     const total = pool.reduce((s, p) => s + (chosen.has(p.c.id) ? 0 : p.w), 0);
     let r = Math.random() * total;
     for (const p of pool) {
@@ -1065,7 +1073,7 @@ function pickCards(n) {
 }
 
 /* 강화(카드)는 한 판 최대 4회 · 첫 강화는 이르면 4초, 늦어도 8초 · 45초 이후 금지 */
-const MAX_UPGRADES = 4, UP_FIRST = 4, UP_FIRST_LATEST = 8, UP_GAP = 7, UP_CUTOFF = 45;
+const MAX_UPGRADES = 4, UP_FIRST = 4, UP_FIRST_LATEST = 8, UP_GAP = 9, UP_CUTOFF = 45;
 function canOfferUpgrade() {
   if (S.state !== 'playing') return false;
   if (S.upgrades >= MAX_UPGRADES) return false;
@@ -1076,7 +1084,9 @@ function canOfferUpgrade() {
 
 function offerCard(source) {
   if (S.cardQueue > 0) return;
-  if (!canOfferUpgrade()) return;
+  if (S.upgrades >= MAX_UPGRADES || S.elapsed >= UP_CUTOFF) return;
+  if (!canOfferUpgrade()) { S.pendingUp = true; return; }
+  S.pendingUp = false;
   S.cardQueue = 1;
   S.cardSource = source || 'LEVEL UP';
   if (S.state === 'playing' && !S.cardLock) showNextCard();
@@ -1148,7 +1158,7 @@ function startRun() {
   S.time = RUN_TIME; S.elapsed = 0; S.wave = 1; S.kills = 0;
   S.wave2 = S.wave3 = false; S.bossSpawned = false; S.bossKilled = false;
   S.level = 1; S.xp = 0; S.xpNeed = 7; S.cardQueue = 0; S.cardLock = false;
-  S.upgrades = 0; S.lastUpAt = 0; S.invuln = 0;
+  S.upgrades = 0; S.lastUpAt = 0; S.invuln = 0; S.pendingUp = false;
   S.maxHp = 100 + permHp(); S.hp = S.maxHp;
   S.gold = 0;
   try { window.__track("game_start"); } catch (e) {}
@@ -1346,8 +1356,9 @@ function update(dt) {
   if (S.time <= 0) { S.time = 0; endRun(true); return; }
   updateHud();
 
-  // 첫 강화 보장 (늦어도 8초)
+  // 첫 강화 보장 (늦어도 8초) · 최소 간격이 차면 대기 중인 강화를 연다
   if (S.upgrades === 0 && S.elapsed >= UP_FIRST_LATEST) offerCard('LEVEL');
+  else if (S.pendingUp) offerCard('LEVEL');
 
   // waves
   if (!S.wave2 && S.elapsed >= 15) {
@@ -1462,7 +1473,7 @@ function update(dt) {
 
   // spawn
   const e0 = S.elapsed;
-  const baseInterval = e0 < 10 ? 0.95 : e0 < 20 ? 0.80 : e0 < 30 ? 0.66 : e0 < 40 ? 0.56 : e0 < 45 ? 0.48 : 0.95;
+  const baseInterval = e0 < 10 ? 0.95 : e0 < 20 ? 0.82 : e0 < 30 ? 0.70 : e0 < 40 ? 0.60 : e0 < 45 ? 0.52 : 0.95;
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnTimer = baseInterval * (S.bossSpawned ? 1.5 : 1);
