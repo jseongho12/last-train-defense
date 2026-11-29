@@ -424,14 +424,12 @@ let save = loadSave();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
 const PERM = [
-  { id: 'atk', icon: 'fist', name: '공격력', base: 250, growth: 1.75, max: 12,
-    fmt: l => `+${l * 12}%` },
-  { id: 'spd', icon: 'bolt', name: '공격속도', base: 300, growth: 1.75, max: 12,
-    fmt: l => `+${l * 9}%` },
-  { id: 'hp', icon: 'heart', name: '최대 체력', base: 220, growth: 1.7, max: 12,
-    fmt: l => `${120 + l * 20}` },
-  { id: 'start', icon: 'coin', name: '시작 골드', base: 200, growth: 1.6, max: 10,
-    fmt: l => `${l * 200} G` },
+  { id: 'atk', icon: 'fist', name: '공격력', base: 200, growth: 1.6, max: 5,
+    fmt: l => `+${l * 6}%` },
+  { id: 'spd', icon: 'bolt', name: '공격속도', base: 240, growth: 1.6, max: 5,
+    fmt: l => `+${l * 5}%` },
+  { id: 'hp', icon: 'heart', name: '최대 체력', base: 180, growth: 1.55, max: 5,
+    fmt: l => `${100 + l * 10}` },
 ];
 const upCost = (d, lv) => Math.round(d.base * Math.pow(d.growth, lv) / 10) * 10;
 
@@ -743,8 +741,9 @@ function drawGlow(x, y, r, color, alpha) {
 const RUN_TIME = 60;
 const S = {
   state: 'lobby', time: RUN_TIME, elapsed: 0, wave: 1,
-  gold: 0, kills: 0, hp: 120, maxHp: 120,
+  gold: 0, kills: 0, hp: 100, maxHp: 100, invuln: 0,
   level: 1, xp: 0, xpNeed: 7, cardQueue: 0, cardSource: '',
+  upgrades: 0, lastUpAt: 0,
   bossSpawned: false, bossKilled: false, wave2: false, wave3: false, cardLock: false,
 };
 let P = null;
@@ -756,9 +755,14 @@ let shake = 0, hitStop = 0, flashWhite = 0, flashRed = 0, timeAcc = 0;
 let mote = [];
 
 function resetP() {
-  P = { atk: 1, fireRate: 1, bullets: 1, pierce: 0, boomerang: 1, magnet: 1, move: 1,
-        goldMul: 1, crit: 0.12, laserLvl: 0, sodaLvl: 0 };
+  P = { atk: 1, fireRate: 1, bullets: 1, bulletMul: 1, pierce: 0, boomerang: 0, magnet: 1, move: 1,
+        goldMul: 1, crit: 0.08, laserLvl: 0, sodaLvl: 0 };
 }
+
+/* 영구 강화(상점) 배율 — 저장 데이터가 예전 상한이어도 여기서 잘라 쓴다 */
+const permAtk = () => Math.min(save.up.atk || 0, 5) * 0.06;
+const permSpd = () => Math.min(save.up.spd || 0, 5) * 0.05;
+const permHp  = () => Math.min(save.up.hp || 0, 5) * 10;
 
 /* ========================================================================
    input
@@ -807,14 +811,14 @@ window.addEventListener('keyup', e => {
    spawning & combat
    ======================================================================== */
 const ENEMY_DEF = {
-  overtime: { hp: 52, r: 20, speed: 86, dmg: 6, gold: 10, xp: 1, color: '#E8443B', dark: '#8E1F1C' },
-  party:    { hp: 130, r: 27, speed: 62, dmg: 10, gold: 30, xp: 2, color: '#8B5CF6', dark: '#4C2A99' },
-  monday:   { hp: 34, r: 16.5, speed: 118, dmg: 5, gold: 14, xp: 1, color: '#2DD4BF', dark: '#0E6B60' },
+  overtime: { hp: 48, r: 20, speed: 92, dmg: 12, gold: 10, xp: 1, color: '#E8443B', dark: '#8E1F1C' },
+  party:    { hp: 120, r: 27, speed: 66, dmg: 20, gold: 30, xp: 2, color: '#8B5CF6', dark: '#4C2A99' },
+  monday:   { hp: 30, r: 16.5, speed: 130, dmg: 10, gold: 14, xp: 1, color: '#2DD4BF', dark: '#0E6B60' },
 };
 
 function spawnEnemy(type, x, y) {
   const d = ENEMY_DEF[type];
-  const scale = 1 + Math.min(0.55, S.elapsed / 60 * 0.55);
+  const scale = 1 + Math.min(0.38, S.elapsed / 60 * 0.38);
   const e = {
     type, x: x == null ? rand(34, W - 34) : x, y: y == null ? H * 0.175 : y,
     r: d.r, hp: d.hp * scale, maxHp: d.hp * scale, speed: d.speed * (0.92 + Math.random() * 0.2),
@@ -833,7 +837,7 @@ function spawnBoss() {
   if (boss) return;
   S.bossSpawned = true;
   S.wave = 4;
-  const hp = 700;
+  const hp = 800;
   boss = {
     type: 'boss', x: W / 2, y: -140, r: 70, hp, maxHp: hp, speed: 46, state: 'enter',
     t: 0, flash: 0, spawn: 0, phase: 0, atkCd: 2.2, minionCd: 1.6, dead: false,
@@ -847,7 +851,7 @@ function spawnBoss() {
 }
 
 function shoot() {
-  const dmg = 13 * P.atk * (1 + save.up.atk * 0.12);
+  const dmg = 11 * P.atk * P.bulletMul * (1 + permAtk());
   const n = P.bullets;
   const spread = (10 * Math.PI) / 180;
   for (let i = 0; i < n; i++) {
@@ -870,7 +874,7 @@ let muzzle = 0;
 function launchBoomerang() {
   const side = (-1) ** boomerangs.length;
   const a = -Math.PI / 2 + side * rand(0.18, 0.4);
-  const dmg = 21 * P.atk * (1 + save.up.atk * 0.12);
+  const dmg = 21 * P.atk * (1 + permAtk());
   boomerangs.push({
     x: player.x, y: player.y - 24, vx: Math.cos(a) * 660, vy: Math.sin(a) * 660,
     dmg, hits: new Set(), t: 0, spin: 0, r: 15, side, returned: false, life: 0,
@@ -955,18 +959,20 @@ function onBossDeath() {
   S.gold += 500;
   addFloater(W / 2, H * 0.4, '+500 G', { color: '#FBBF24', size: 30, life: 1.4 });
   boss = null;
-  setTimeout(() => { if (S.state === 'playing') offerCard('BOSS'); }, 700);
 }
 
 function damagePlayer(n) {
-  if (S.state !== 'playing') return;
-  S.hp -= n;
+  if (S.state !== 'playing') return false;
+  if (S.invuln > 0) return false;
+  S.hp = Math.max(0, S.hp - n);
+  S.invuln = 0.65;
   flashRed = Math.min(0.7, flashRed + 0.4);
   shake = Math.max(shake, 12);
   Sound.hurt();
   addFloater(player.x, player.y - 50, '-' + Math.round(n), { color: '#FF8080', size: 20, life: 0.75 });
   if (S.hp <= 0) { S.hp = 0; endRun(false); }
   updateHud();
+  return true;
 }
 
 function addFloater(x, y, text, o) {
@@ -994,36 +1000,37 @@ function addFloater(x, y, text, o) {
    upgrades (in-run cards)
    ======================================================================== */
 const CARDS = [
-  { id: 'bullets', icon: 'coffee', name: '아이스 아메리카노 +1발', color: '#38BDF8', max: 4,
-    desc: () => `정면 탄환 ${P.bullets}발 → ${P.bullets + 1}발`, apply: () => { P.bullets++; }, weight: 11 },
-  { id: 'rate', icon: 'bolt', name: '공격속도 +30%', color: '#FACC15', max: 6,
-    desc: () => `사격 속도 ${Math.round(P.fireRate * 100)}% → ${Math.round(P.fireRate * 130)}%`,
-    apply: () => { P.fireRate *= 1.3; }, weight: 10 },
+  { id: 'bullets', icon: 'coffee', name: '아이스 아메리카노 +1발', color: '#38BDF8', max: 2,
+    desc: () => `정면 탄환 ${P.bullets}발 → ${P.bullets + 1}발 · 탄환당 피해 18% 감소`,
+    apply: () => { P.bullets++; P.bulletMul *= 0.82; }, weight: 11 },
+  { id: 'rate', icon: 'bolt', name: '공격속도 +15%', color: '#FACC15', max: 3,
+    desc: () => `사격 속도 ${Math.round(P.fireRate * 100)}% → ${Math.round((P.fireRate + 0.15) * 100)}%`,
+    apply: () => { P.fireRate += 0.15; }, weight: 10 },
   { id: 'boomerang', icon: 'card', name: '법인카드 부메랑 +1', color: '#A78BFA', max: 3,
     desc: () => `부메랑 ${P.boomerang}개 → ${P.boomerang + 1}개`, apply: () => { P.boomerang++; }, weight: 9 },
-  { id: 'pierce', icon: 'target', name: '관통 강화', color: '#22D3EE', max: 3,
+  { id: 'pierce', icon: 'target', name: '관통 강화', color: '#22D3EE', max: 2,
     desc: () => `탄환이 적 ${P.pierce + 1}명 더 꿰뚫어요`, apply: () => { P.pierce++; }, weight: 7 },
-  { id: 'atk', icon: 'fist', name: '공격력 +25%', color: '#FB7185', max: 9,
-    desc: () => `모든 피해 ${Math.round(P.atk * 100)}% → ${Math.round(P.atk * 125)}%`,
-    apply: () => { P.atk *= 1.25; }, weight: 10 },
-  { id: 'hp', icon: 'heart', name: '최대 체력 +30', color: '#F472B6', max: 9,
-    desc: () => `최대 ${Math.round(S.maxHp)} → ${Math.round(S.maxHp + 30)} · 즉시 회복`,
-    apply: () => { S.maxHp += 30; S.hp = Math.min(S.maxHp, S.hp + 30); }, weight: 8 },
-  { id: 'soda', icon: 'fire', name: '핫식스 폭발', color: '#FB923C', max: 5,
+  { id: 'atk', icon: 'fist', name: '공격력 +15%', color: '#FB7185', max: 3,
+    desc: () => `모든 피해 ${Math.round(P.atk * 100)}% → ${Math.round((P.atk + 0.15) * 100)}%`,
+    apply: () => { P.atk += 0.15; }, weight: 10 },
+  { id: 'hp', icon: 'heart', name: '최대 체력 +15', color: '#F472B6', max: 2,
+    desc: () => `최대 ${Math.round(S.maxHp)} → ${Math.round(S.maxHp + 15)} · 15 회복`,
+    apply: () => { S.maxHp += 15; S.hp = Math.min(S.maxHp, S.hp + 15); }, weight: 8 },
+  { id: 'soda', icon: 'fire', name: '핫식스 폭발', color: '#FB923C', max: 3,
     desc: () => P.sodaLvl === 0 ? '주기적으로 가장 붐비는 곳에 폭발!' : `폭발 위력/범위 강화 (Lv${P.sodaLvl}→${P.sodaLvl + 1})`,
     apply: () => { P.sodaLvl++; }, weight: 6 },
-  { id: 'laser', icon: 'paper', name: '연차 레이저', color: '#34D399', max: 5,
+  { id: 'laser', icon: 'paper', name: '연차 레이저', color: '#34D399', max: 3,
     desc: () => P.laserLvl === 0 ? '가끔 정면으로 굵은 레이저를 쏴요' : `레이저 위력/폭 강화 (Lv${P.laserLvl}→${P.laserLvl + 1})`,
     apply: () => { P.laserLvl++; }, weight: 6 },
-  { id: 'magnet', icon: 'magnet', name: '자석 범위 +40%', color: '#60A5FA', max: 4,
-    desc: () => `젬·골드 흡입 범위 ${Math.round(P.magnet * 100)}% → ${Math.round(P.magnet * 140)}%`,
-    apply: () => { P.magnet *= 1.4; }, weight: 5 },
-  { id: 'move', icon: 'shoe', name: '이동속도 +12%', color: '#94A3B8', max: 4,
-    desc: () => `이동 반응 ${Math.round(P.move * 100)}% → ${Math.round(P.move * 112)}%`,
-    apply: () => { P.move *= 1.12; }, weight: 5 },
-  { id: 'gold', icon: 'coin', name: '골드 획득 +30%', color: '#FBBF24', max: 4,
-    desc: () => `골드 획득 ${Math.round(P.goldMul * 100)}% → ${Math.round(P.goldMul * 130)}%`,
-    apply: () => { P.goldMul *= 1.3; }, weight: 5 },
+  { id: 'magnet', icon: 'magnet', name: '자석 범위 +25%', color: '#60A5FA', max: 2,
+    desc: () => `젬·골드 흡입 범위 ${Math.round(P.magnet * 100)}% → ${Math.round((P.magnet + 0.25) * 100)}%`,
+    apply: () => { P.magnet += 0.25; }, weight: 5 },
+  { id: 'move', icon: 'shoe', name: '이동속도 +10%', color: '#94A3B8', max: 2,
+    desc: () => `이동 반응 ${Math.round(P.move * 100)}% → ${Math.round((P.move + 0.1) * 100)}%`,
+    apply: () => { P.move += 0.1; }, weight: 5 },
+  { id: 'gold', icon: 'coin', name: '골드 획득 +20%', color: '#FBBF24', max: 2,
+    desc: () => `골드 획득 ${Math.round(P.goldMul * 100)}% → ${Math.round((P.goldMul + 0.2) * 100)}%`,
+    apply: () => { P.goldMul += 0.2; }, weight: 4 },
 ];
 const cardLv = {};
 
@@ -1049,14 +1056,28 @@ function pickCards(n) {
   }
   let guard = 0;
   while (out.length < n && guard++ < 20) {
-    const c = pick(CARDS);
-    if (!out.includes(c)) out.push(c);
+    const pool2 = pool.filter(p => !chosen.has(p.c.id));
+    if (!pool2.length) break;
+    const p = pick(pool2);
+    out.push(p.c); chosen.add(p.c.id);
   }
   return out;
 }
 
+/* 강화(카드)는 한 판 최대 4회 · 첫 강화는 이르면 4초, 늦어도 8초 · 45초 이후 금지 */
+const MAX_UPGRADES = 4, UP_FIRST = 4, UP_FIRST_LATEST = 8, UP_GAP = 7, UP_CUTOFF = 45;
+function canOfferUpgrade() {
+  if (S.state !== 'playing') return false;
+  if (S.upgrades >= MAX_UPGRADES) return false;
+  if (S.elapsed >= UP_CUTOFF) return false;
+  if (S.upgrades === 0) return S.elapsed >= UP_FIRST;
+  return (S.elapsed - S.lastUpAt) >= UP_GAP;
+}
+
 function offerCard(source) {
-  S.cardQueue++;
+  if (S.cardQueue > 0) return;
+  if (!canOfferUpgrade()) return;
+  S.cardQueue = 1;
   S.cardSource = source || 'LEVEL UP';
   if (S.state === 'playing' && !S.cardLock) showNextCard();
 }
@@ -1103,14 +1124,16 @@ function showNextCard() {
 function chooseCard(c) {
   Sound.ui();
   try { window.__track("levelup_pick"); } catch (e) {}
+  if ((cardLv[c.id] || 0) >= c.max) { document.getElementById('cards').classList.add('hidden'); S.cardQueue = 0; S.state = 'playing'; lastFrame = now(); return; }
   c.apply();
   cardLv[c.id] = (cardLv[c.id] || 0) + 1;
-  S.cardQueue = Math.max(0, S.cardQueue - 1);
+  S.upgrades++;
+  S.lastUpAt = S.elapsed;
+  S.cardQueue = 0;
   document.getElementById('cards').classList.add('hidden');
   addFloater(player.x, player.y - 66, c.name, { color: c.color, size: 15, life: 1.1, vy: -52 });
   updateHud();
-  if (S.cardQueue > 0) { setTimeout(() => { if (S.state === 'cards') showNextCard(); }, 120); }
-  else { S.state = 'playing'; lastFrame = now(); }
+  S.state = 'playing'; lastFrame = now();
 }
 
 /* ========================================================================
@@ -1125,8 +1148,9 @@ function startRun() {
   S.time = RUN_TIME; S.elapsed = 0; S.wave = 1; S.kills = 0;
   S.wave2 = S.wave3 = false; S.bossSpawned = false; S.bossKilled = false;
   S.level = 1; S.xp = 0; S.xpNeed = 7; S.cardQueue = 0; S.cardLock = false;
-  S.maxHp = 120 + save.up.hp * 20; S.hp = S.maxHp;
-  S.gold = save.up.start * 200;
+  S.upgrades = 0; S.lastUpAt = 0; S.invuln = 0;
+  S.maxHp = 100 + permHp(); S.hp = S.maxHp;
+  S.gold = 0;
   try { window.__track("game_start"); } catch (e) {}
   player.x = player.tx = W / 2;
   player.y = player.ty = H * 0.82;
@@ -1166,7 +1190,9 @@ function endRun(win) {
   t.textContent = win ? '막차 탑승 성공' : '막차 놓쳤다…';
   sub.textContent = win
     ? (S.bossKilled ? '팀장님까지 퇴근시키고 칼퇴 성공!' : '아슬아슬하게 오늘의 막차에 탔어요')
-    : '한 5초만 더 버텼으면… 다시 가볼까요?';
+    : `막차까지 ${Math.max(1, Math.ceil(S.time))}초 남았어요 · 다시 가볼까요?`;
+  const grade = !win ? 'F' : (S.bossKilled ? (S.hp / S.maxHp >= 0.7 ? 'S' : 'A') : 'B');
+  const gradeName = { S: '완벽한 퇴근', A: '칼퇴 성공', B: '막차 탑승', F: '야근 확정' }[grade];
   const rows = document.getElementById('res-rows');
   rows.innerHTML = '';
   const add = (k, v, cls) => {
@@ -1175,6 +1201,7 @@ function endRun(win) {
     d.innerHTML = `<span>${k}</span><b class="${cls || ''}">${v}</b>`;
     rows.appendChild(d);
   };
+  add('등급', grade + ' · ' + gradeName, 'gold');
   add('생존 시간', survived + '초 / ' + RUN_TIME + '초');
   add('도달 웨이브', 'WAVE ' + S.wave);
   add('격파한 몬스터', S.kills + '마리');
@@ -1315,19 +1342,21 @@ function update(dt) {
 
   S.time -= dt;
   S.elapsed += dt;
+  S.invuln = Math.max(0, S.invuln - dt);
   if (S.time <= 0) { S.time = 0; endRun(true); return; }
   updateHud();
+
+  // 첫 강화 보장 (늦어도 8초)
+  if (S.upgrades === 0 && S.elapsed >= UP_FIRST_LATEST) offerCard('LEVEL');
 
   // waves
   if (!S.wave2 && S.elapsed >= 15) {
     S.wave2 = true; S.wave = 2;
     banner('WAVE 2', '야근 지옥 시작');
-    setTimeout(() => { if (S.state === 'playing') offerCard('WAVE'); }, 900);
   }
   if (!S.wave3 && S.elapsed >= 30) {
     S.wave3 = true; S.wave = 3;
     banner('WAVE 3', '회식몬 등판');
-    setTimeout(() => { if (S.state === 'playing') offerCard('WAVE'); }, 900);
   }
   if (!S.bossSpawned && S.elapsed >= 45) spawnBoss();
 
@@ -1348,7 +1377,7 @@ function update(dt) {
 
   // auto fire
   fireCd -= dt;
-  const interval = 0.175 / (P.fireRate * (1 + save.up.spd * 0.09));
+  const interval = 0.20 / (P.fireRate * (1 + permSpd()));
   if (fireCd <= 0) { fireCd = interval; shoot(); }
   muzzle = Math.max(0, muzzle - dt);
 
@@ -1391,7 +1420,7 @@ function update(dt) {
     if (laserCd <= 0) {
       laserCd = Math.max(2.0, 4.6 - P.laserLvl * 0.5);
       const w = 42 + P.laserLvl * 9;
-      const dmg = 34 * (1 + (P.laserLvl - 1) * 0.45) * P.atk * (1 + save.up.atk * 0.12);
+      const dmg = 34 * (1 + (P.laserLvl - 1) * 0.45) * P.atk * (1 + permAtk());
       fx.push({ kind: 'laser', x: player.x, w, life: 0.42, max: 0.42, tick: 0, dmg });
       Sound.laser(); shake = Math.max(shake, 7); flashWhite = Math.max(flashWhite, 0.12);
     }
@@ -1412,7 +1441,7 @@ function update(dt) {
       }
       if (!target) target = { x: rand(W * 0.25, W * 0.75), y: H * 0.4 };
       const R = 78 + P.sodaLvl * 10;
-      const dmg = 62 * (1 + (P.sodaLvl - 1) * 0.4) * P.atk * (1 + save.up.atk * 0.12);
+      const dmg = 62 * (1 + (P.sodaLvl - 1) * 0.4) * P.atk * (1 + permAtk());
       fx.push({ kind: 'boom', x: target.x, y: target.y, r: R, life: 0.42, max: 0.42, color: '#FB923C' });
       for (const e of enemies) {
         if (e.dead) continue;
@@ -1432,7 +1461,8 @@ function update(dt) {
   }
 
   // spawn
-  const baseInterval = Math.max(0.26, 0.58 - (S.wave - 1) * 0.13 - S.elapsed * 0.003);
+  const e0 = S.elapsed;
+  const baseInterval = e0 < 10 ? 0.95 : e0 < 20 ? 0.80 : e0 < 30 ? 0.66 : e0 < 40 ? 0.56 : e0 < 45 ? 0.48 : 0.95;
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnTimer = baseInterval * (S.bossSpawned ? 1.5 : 1);
@@ -1441,7 +1471,7 @@ function update(dt) {
     if (S.wave >= 2 && r > 0.78) type = 'monday';
     if (S.wave >= 3 && r > 0.62 && r <= 0.78) type = 'party';
     if (S.wave === 2 && r > 0.86) type = 'party';
-    const n = (S.wave >= 3 && Math.random() < 0.4) ? 2 : (S.wave >= 2 && Math.random() < 0.2 ? 2 : 1);
+    const n = (e0 >= 35 && Math.random() < 0.35) ? 2 : (e0 >= 22 && Math.random() < 0.2 ? 2 : 1);
     for (let i = 0; i < n; i++) spawnEnemy(type);
   }
 
@@ -1478,18 +1508,17 @@ function update(dt) {
         e.y += (ddy / dl) * push * dt * 8;
       }
     }
-    // contact with player
+    // contact with player — 맞아도 적이 죽지 않고 보상도 없다
     if (d < e.r * 0.82 + player.r) {
-      damagePlayer(e.dmg);
-      const ang = Math.atan2(e.y - player.y, e.x - player.x);
-      for (let k = 0; k < 14; k++) {
-        particles.push({ x: e.x, y: e.y, vx: Math.cos(ang + rand(-1, 1)) * rand(60, 300),
-          vy: Math.sin(ang + rand(-1, 1)) * rand(60, 300), life: 0.4, max: 0.4,
-          size: rand(1.5, 3.5), color: pick(['#FF8080', e.color, '#fff']), grav: 160 });
+      if (damagePlayer(e.dmg)) {
+        const ang = Math.atan2(e.y - player.y, e.x - player.x);
+        for (let k = 0; k < 14; k++) {
+          particles.push({ x: e.x, y: e.y, vx: Math.cos(ang + rand(-1, 1)) * rand(60, 300),
+            vy: Math.sin(ang + rand(-1, 1)) * rand(60, 300), life: 0.4, max: 0.4,
+            size: rand(1.5, 3.5), color: pick(['#FF8080', e.color, '#fff']), grav: 160 });
+        }
+        e.kx += Math.cos(ang) * 240; e.ky += Math.sin(ang) * 240;
       }
-      e.hp = 0; killEnemy(e);
-      enemies.splice(i, 1);
-      continue;
     }
     if (e.y > H + 80) { enemies.splice(i, 1); }
   }
@@ -1522,7 +1551,7 @@ function update(dt) {
       }
     }
     // player contact
-    if (Math.hypot(player.x - boss.x, player.y - boss.y) < boss.r * 0.85 + player.r) damagePlayer(26);
+    if (Math.hypot(player.x - boss.x, player.y - boss.y) < boss.r * 0.85 + player.r) damagePlayer(24);
   }
 
   // orbs
@@ -2305,7 +2334,11 @@ function drawPlayer() {
   ctx.fillStyle = 'rgba(0,0,0,.46)';
   ctx.beginPath(); ctx.ellipse(p.x, p.y + 18, 19, 6, 0, 0, TAU); ctx.fill();
 
+  const blink = S.invuln > 0 && Math.floor(S.invuln * 16) % 2 === 0;
+  ctx.save();
+  if (blink) ctx.globalAlpha = 0.45;
   drawHero(p.x, p.y + bob, 1.55, p.tilt);
+  ctx.restore();
 
   if (muzzle > 0) {
     ctx.save();
@@ -2481,6 +2514,7 @@ window.__LTD__ = {
   stats() {
     return {
       state: S.state, time: +S.time.toFixed(2), wave: S.wave, hp: Math.round(S.hp), maxHp: S.maxHp,
+      invuln: +S.invuln.toFixed(2), upgrades: S.upgrades, elapsed: +S.elapsed.toFixed(1),
       gold: Math.round(S.gold), kills: S.kills, level: S.level, xp: S.xp,
       bullets: bullets.length, boomerangs: boomerangs.length, enemies: enemies.length,
       drops: drops.length, floaters: floaters.length, particles: particles.length,
@@ -2490,6 +2524,7 @@ window.__LTD__ = {
     };
   },
   player() { return { x: +player.x.toFixed(1), y: +player.y.toFixed(1) }; },
+  foes() { return enemies.filter(e => !e.dead).map(e => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), r: e.r, type: e.type })); },
   save() { return JSON.parse(JSON.stringify(save)); },
   start() { startRun(); },
   warp(t) { S.time = RUN_TIME - t; S.elapsed = t; },
@@ -2510,6 +2545,7 @@ window.__LTD__ = {
   sound() { return { ctx: Sound.ctx ? Sound.ctx.state : null, muted: !!Sound.muted }; },
   bossPos() { return boss ? { x: +boss.x.toFixed(1), y: +boss.y.toFixed(1), state: boss.state } : null; },
   aim(x) { player.tx = clamp(x, 30, W - 30); },
+  moveTo(x, y) { player.tx = clamp(x, 30, W - 30); player.ty = clamp(y, H * 0.52, H * 0.915); },
   autoPlay(on) {
     if (this._ap) { clearInterval(this._ap); this._ap = null; }
     if (on === false) return;
