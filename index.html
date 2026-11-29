@@ -1258,7 +1258,7 @@ function showScreen(id) {
 }
 function updateHud() {
   const sec = Math.max(0, Math.ceil(S.time));
-  $('hud-time').textContent = '00:' + String(sec).padStart(2, '0');
+  $('hud-time').textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
   $('hud-time-pill').classList.toggle('low', sec <= 10);
   $('hud-wave').textContent = 'WAVE ' + S.wave;
   $('hud-gold').textContent = Math.round(S.gold).toLocaleString();
