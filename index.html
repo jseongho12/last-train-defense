@@ -849,7 +849,7 @@ function hurt(amount) {
   const p = player;
   if (p.inv > 0 || mode !== 'playing' || godMode) return;
   p.hp = Math.max(0, p.hp - amount);
-  p.inv = 0.75;
+  p.inv = 0.85;
   p.hitFlash = 0.3;
   shake = 9;
   flash = 0.2;
@@ -876,9 +876,9 @@ $('muteBtn').addEventListener('click', () => {
    09. 적 정의 · AI
    ============================================================ */
 const TYPES = {
-  drone:   { hp: 34,  speed: 122, r: 12, color: '#ff5a86', damage: 9,  xp: 2,  kind: 'drone' },
-  trooper: { hp: 84,  speed: 74,  r: 16, color: '#b989ff', damage: 14, xp: 4,  kind: 'trooper' },
-  mech:    { hp: 205, speed: 46,  r: 24, color: '#ffab4f', damage: 26, xp: 7,  kind: 'mech' },
+  drone:   { hp: 34,  speed: 122, r: 12, color: '#ff5a86', damage: 7,  xp: 2,  kind: 'drone' },
+  trooper: { hp: 84,  speed: 74,  r: 16, color: '#b989ff', damage: 11, xp: 4,  kind: 'trooper' },
+  mech:    { hp: 205, speed: 46,  r: 24, color: '#ffab4f', damage: 20, xp: 7,  kind: 'mech' },
   midboss: { hp: 1500, speed: 52, r: 35, color: '#ff4f7d', damage: 30, xp: 42, kind: 'midboss' },
   boss:    { hp: 4200, speed: 44, r: 47, color: '#c86bff', damage: 38, xp: 95, kind: 'boss' }
 };
