@@ -24,6 +24,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 
 /* ============ 02. HUD ============ */
 #hud{position:absolute;inset:0;pointer-events:none;z-index:4}
+#hud::before{content:"";position:absolute;left:0;right:0;top:0;height:232px;background:linear-gradient(180deg,rgba(4,9,15,.92) 0%,rgba(4,9,15,.72) 52%,rgba(4,9,15,0) 100%);pointer-events:none}
 .hud-top{position:absolute;top:max(12px,env(safe-area-inset-top));left:13px;right:13px;display:flex;justify-content:space-between;gap:10px}
 .hud-left{width:calc(100% - 104px);min-width:0}
 .hud-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;font-size:9.5px;font-weight:800;letter-spacing:1px;color:var(--muted)}
