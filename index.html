@@ -932,7 +932,8 @@ function updateEnemies(dt) {
       separate(e, dt);
     }
 
-    e.dscale = 0.78 + 0.30 * clamp(e.y / H, 0, 1);
+    e.dscale = 0.80 + 0.30 * clamp(e.y / H, 0, 1);
+    e.artScale = e.kind === 'boss' ? 1.90 : e.kind === 'midboss' ? 1.55 : e.kind === 'mech' ? 1.12 : e.kind === 'trooper' ? 1.25 : 1;
 
     if (e.spawnT <= 0) {
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r * 0.72 + p.r) {
@@ -1709,7 +1710,7 @@ function drawEnemy(g, e) {
   const hit = e.hit > 0;
   const t = performance.now() / 1000;
   const sp = e.spawnT > 0 ? 1 - e.spawnT / 0.45 : 1;
-  const ds = e.dscale || 1;
+  const ds = (e.dscale || 1) * (e.artScale || 1);
   g.save();
   g.globalAlpha = e.spawnT > 0 ? sp : 1;
   g.translate(e.x, e.y);
@@ -2372,8 +2373,9 @@ if (/[?&]debug=1/.test(location.search)) {
     spawn(kind, dx, dy) {
       if (!player) return null;
       const x = dx == null ? player.x : clamp(player.x + dx, 40, W - 40);
-      const y = dy == null ? -30 : dy;
-      spawnEnemy(kind || 'drone', { x, y });
+      const opts = { x };
+      if (dy != null) opts.y = dy;
+      spawnEnemy(kind || 'drone', opts);
       return enemyLive;
     },
     spawnAt(kind, x, y) {
