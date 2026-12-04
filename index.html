@@ -28,7 +28,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 
 /* ============ 02. HUD ============ */
 #hud{position:absolute;inset:0;pointer-events:none;z-index:4}
-#hud::before{content:"";position:absolute;left:0;right:0;top:0;height:184px;background:linear-gradient(180deg,rgba(4,9,15,.94) 0%,rgba(4,9,15,.72) 62%,rgba(4,9,15,0) 100%);pointer-events:none}
+#hud::before{content:"";position:absolute;left:0;right:0;top:0;height:176px;background:linear-gradient(180deg,rgba(4,9,15,.66) 0%,rgba(4,9,15,.40) 58%,rgba(4,9,15,0) 100%);pointer-events:none}
 .hud-top{position:absolute;top:max(12px,env(safe-area-inset-top));left:13px;right:13px;display:flex;justify-content:space-between;gap:10px}
 .hud-left{width:calc(100% - 100px);min-width:0}
 .hud-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;font-size:9.5px;font-weight:800;letter-spacing:1px;color:var(--muted)}
@@ -2233,6 +2233,19 @@ function render() {
   const list = [];
   for (let i = 0; i < enemies.length; i++) if (enemies[i].live) list.push(enemies[i]);
   list.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (e.y > 14) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = e.color;
+    ctx.shadowColor = e.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(e.x - 7, 5); ctx.lineTo(e.x + 7, 5); ctx.lineTo(e.x, 15);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   for (let i = 0; i < list.length; i++) drawEnemy(ctx, list[i]);
 
   for (let i = 0; i < hostile.length; i++) if (hostile[i].live) drawBullet(ctx, hostile[i], true);
