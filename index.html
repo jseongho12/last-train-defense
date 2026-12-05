@@ -558,7 +558,7 @@ function rebuildFormation() {
         sc: 1 - r * 0.07,
         row: r
       });
-      if (Math.abs(dx) + 11 > formHalf) formHalf = Math.abs(dx) + 11;
+      if (Math.abs(dx) + 16 > formHalf) formHalf = Math.abs(dx) + 16;
     }
   }
 }
@@ -602,7 +602,7 @@ function addRing(x, y, r0, r1, col, life, w) {
 function spawnEnemy(type, x, t0) {
   if (enemies.length >= LIM.enemy) return null;
   const d = ETYPES[type];
-  const scaleHp = (1 + (wave - 1) * 0.30) * (1 + Math.min(1.25, squadN / 42));
+  const scaleHp = (1 + (wave - 1) * 0.30) * (1 + Math.min(2.0, squadN / 55));
   const hp = Math.round(d.hp * scaleHp * (d.boss ? 1 : 1.15));
   const e = {
     kind: 'enemy', type, x: clamp(x, -0.9, 0.9), t: t0 === undefined ? rand(0.02, 0.10) : t0,
@@ -776,7 +776,7 @@ function fireVolley() {
     const e = enemies[i];
     if (e.dead) continue;
     const ex = screenX(e.x, e.t);
-    if (Math.abs(ex - player.x) < 120) {
+    if (Math.abs(ex - player.x) < 110) {
       targets.push({ ex, ey: yAt(e.t) - 14 * scaleAt(e.t) * e.size, t: e.t });
     }
   }
@@ -803,7 +803,7 @@ function fireVolley() {
     let base = -Math.PI / 2;
     if (tgt) {
       const ang = Math.atan2(tgt.ey - my, tgt.ex - mx);
-      base = clamp(ang, -Math.PI / 2 - 0.17, -Math.PI / 2 + 0.17);
+      base = clamp(ang, -Math.PI / 2 - 0.34, -Math.PI / 2 + 0.34);
     }
     for (let k = 0; k < w.pellets; k++) {
       if (bullets.length >= LIM.bullet) break;
@@ -1125,7 +1125,7 @@ function updateEffects(dt) {
 function updateSpawns(dt) {
   spawnT -= dt;
   if (spawnT <= 0) {
-    spawnT = clamp(0.98 - wave * 0.05, 0.30, 0.98) * rand(0.72, 1.12);
+    spawnT = clamp(1.05 - wave * 0.05, 0.30, 1.05) * rand(0.72, 1.12);
     spawnGroup();
     if (Math.random() < 0.32) spawnGroup();
   }
@@ -1572,7 +1572,7 @@ function drawGate(g) {
   if (!big) {
     ctx.font = '800 ' + (7.5 * s).toFixed(1) + 'px ' + FONT;
     ctx.fillStyle = 'rgba(255,255,255,.78)';
-    ctx.fillText(g.type === 'rapid' ? 'RAPID' : 'POWER', 0, 10 * s);
+    ctx.fillText(g.type === 'rapid' ? 'RAPID' : 'POWER', 0, 12.5 * s);
   }
   ctx.restore();
   ctx.restore();
