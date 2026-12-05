@@ -869,11 +869,11 @@ function damageEnemy(e, dmg, hx, hy) {
   e.popAcc = (e.popAcc || 0) + dmg;
   if (!e.popT) e.popT = 0;
   if (e.popT <= 0) {
-    const spreadX = e.boss ? 54 : 9;
-    const spreadY = e.boss ? 30 : 8;
-    addPop(hx + rand(-spreadX, spreadX), hy - 6 - rand(0, spreadY), Math.round(e.popAcc), '#fff0c2', 11 + Math.min(5, e.popAcc * 0.12));
+    const spreadX = e.boss ? 82 : 9;
+    const spreadY = e.boss ? 54 : 8;
+    addPop(hx + rand(-spreadX, spreadX), hy - 6 - rand(0, spreadY), Math.round(e.popAcc), '#fff0c2', (e.boss ? 11 : 11) + Math.min(5, e.popAcc * 0.12));
     e.popAcc = 0;
-    e.popT = 0.17;
+    e.popT = e.boss ? 0.40 : 0.17;
   }
   emit(hx, hy, '#ffe7a0', 1, 120, 2, 0.22, 60);
   if (e.hp <= 0) killEnemy(e);
