@@ -1294,7 +1294,7 @@ function toMenu() {
 
 function refreshMenuBest() {
   const b = loadBest();
-  $('menuBest').textContent = money(b.score);
+  $('menuBest').textContent = b.score > 0 ? money(b.score) : '—';
   $('menuTime').textContent = fmtTime(b.time || 0);
   $('menuKills').textContent = money(b.kills || 0);
 }
