@@ -813,7 +813,7 @@ function fireVolley() {
       bullets.push({
         x: mx + rand(-1.5, 1.5), y: my,
         vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed,
-        dmg, pierce: w.pierce, col: w.color, bw: w.bw, life: 1.4
+        dmg, pierce: w.pierce, col: w.color, bw: w.bw, life: 0.2
       });
     }
   }
@@ -869,7 +869,9 @@ function damageEnemy(e, dmg, hx, hy) {
   e.popAcc = (e.popAcc || 0) + dmg;
   if (!e.popT) e.popT = 0;
   if (e.popT <= 0) {
-    addPop(hx + rand(-9, 9), hy - 6 - rand(0, 8), Math.round(e.popAcc), '#fff0c2', 11 + Math.min(5, e.popAcc * 0.12));
+    const spreadX = e.boss ? 54 : 9;
+    const spreadY = e.boss ? 30 : 8;
+    addPop(hx + rand(-spreadX, spreadX), hy - 6 - rand(0, spreadY), Math.round(e.popAcc), '#fff0c2', 11 + Math.min(5, e.popAcc * 0.12));
     e.popAcc = 0;
     e.popT = 0.17;
   }
@@ -931,8 +933,8 @@ function updateGates(dt) {
       g.t += g.speed * dt;
       g.pulse = Math.max(0, g.pulse - dt * 2.5);
       g.shakeT = Math.max(0, g.shakeT - dt);
-      if (g.t >= 0.99) {
-        g.t = 0.99;
+      if (g.t >= 0.955) {
+        g.t = 0.955;
         g.done = true;
         g.fade = 0.24;
         const nx = (player.x - CX) / roadHalfAt(1);
@@ -1504,7 +1506,7 @@ function drawGate(g) {
   const top = y - h * 0.60;
   const cx = screenX(g.x, g.t) + (g.shakeT > 0 ? rand(-2.6, 2.6) * s : 0);
   let alpha = g.done ? clamp(g.fade / 0.24, 0, 1) : 1;
-  if (!g.done && g.t > 0.90) alpha *= clamp((1.02 - g.t) / 0.12, 0, 1);
+  if (!g.done && g.t > 0.88) alpha *= clamp((0.955 - g.t) / 0.06, 0, 1);
   const col = g.plus ? '#4fe0ff' : '#ff4d6d';
 
   ctx.save();
@@ -2108,14 +2110,15 @@ function drawBullets() {
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
     const tx = b.x - b.vx * 0.0042, ty = b.y - b.vy * 0.0042;
-    ctx.globalAlpha = 0.16;
+    const k = clamp(b.life / 0.06, 0, 1);
+    ctx.globalAlpha = 0.16 * k;
     ctx.strokeStyle = b.col;
     ctx.lineWidth = b.bw * 2.2;
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke();
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 0.9 * k;
     ctx.lineWidth = b.bw * 0.7;
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = k;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(b.x, b.y, b.bw * 0.48, 0, TAU); ctx.fill();
   }
